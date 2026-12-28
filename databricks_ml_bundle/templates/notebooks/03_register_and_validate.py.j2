@@ -1,0 +1,36 @@
+# Databricks notebook source
+# MAGIC %md
+# MAGIC # Register and validate
+# MAGIC Interactive version of the `register` job, for {{ project_name }}.
+
+# COMMAND ----------
+
+import os
+import sys
+
+sys.path.append(os.path.abspath("../src"))
+
+dbutils.widgets.text("catalog", "main")
+dbutils.widgets.text("schema", "{{ project_name_underscore }}")
+dbutils.widgets.text("experiment", "/Shared/{{ project_name }}-dev")
+dbutils.widgets.text("min_metric", "{{ min_metric }}")
+
+prefix = f"{dbutils.widgets.get('catalog')}.{dbutils.widgets.get('schema')}"
+
+# COMMAND ----------
+
+from ds.register import run
+
+version = run(
+    registered_model=f"{prefix}.model",
+    experiment=dbutils.widgets.get("experiment"),
+    min_metric=float(dbutils.widgets.get("min_metric")),
+)
+
+# COMMAND ----------
+
+# Load the champion back to confirm it can be used
+import mlflow
+
+model = mlflow.pyfunc.load_model(f"models:/{prefix}.model@champion")
+print(model.metadata.signature)

@@ -1,0 +1,29 @@
+# Clean the raw table
+resources:
+  jobs:
+    preprocess:
+      name: ${bundle.name}-01-preprocess
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: preprocess
+          job_cluster_key: main
+          python_wheel_task:
+            package_name: {{ project_name }}
+            entry_point: preprocess
+            named_parameters:
+              source: ${var.catalog}.${var.schema}.${var.raw_table}
+              target: ${var.catalog}.${var.schema}.features
+          libraries:
+            - whl: ../dist/*.whl
+      job_clusters:
+        - job_cluster_key: main
+          new_cluster:
+            spark_version: ${var.spark_version}
+            node_type_id: ${var.node_type}
+            num_workers: 0
+            data_security_mode: SINGLE_USER
+            spark_conf:
+              spark.databricks.cluster.profile: singleNode
+              spark.master: local[*]
+            custom_tags:
+              ResourceClass: SingleNode

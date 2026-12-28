@@ -1,58 +1,54 @@
-import click
-import mlflow
+"""Create or update a serving endpoint for the champion model version."""
+
+import argparse
+
 from databricks.sdk import WorkspaceClient
+from databricks.sdk.errors import NotFound
+from mlflow.tracking import MlflowClient
 
-@click.command()
-@click.option("--registered-model", required=True)
-@click.option("--endpoint-name", required=True)
-@click.option("--stage", default="Staging")
-@click.option("--workload-size", default="Medium")
-@click.option("--scale-to-zero", is_flag=True, default=True)
+from ds.utils.mlflow_utils import CHAMPION, configure_mlflow
 
-def main(registered_model: str, endpoint_name: str, stage: str, workload_size: str, scale_to_zero: bool):
-    """Deploy {{ model_type }} model to serving endpoint"""
-    # Find current model version for stage
-    mlflow.set_registry_uri("databricks-uc")
-    client = mlflow.tracking.MlflowClient()
-    versions = [v for v in client.search_model_versions(f"name='{registered_model}'") if v.current_stage == stage]
-    if not versions:
-        raise SystemExit(f"No version in stage {stage}")
-    version = sorted(versions, key=lambda v: int(v.version))[-1]
 
-    w = WorkspaceClient()
-    try:
-        w.serving_endpoints.get(endpoint_name)
-        exists = True
-    except Exception:
-        exists = False
+def run(registered_model: str, endpoint_name: str, workload_size: str, workload_type: str) -> None:
+    configure_mlflow()
+    version = MlflowClient().get_model_version_by_alias(registered_model, CHAMPION).version
 
-    served_entities = [
-        {
-            "name": "default",
-            "entity_name": registered_model,
-            "entity_version": version.version,
-            "scale_to_zero_enabled": scale_to_zero,
-            "workload_size": workload_size,
-            {% if use_gpu %}"workload_type": "GPU_MEDIUM"{% endif %}
-        }
-    ]
-
-    if exists:
-        w.serving_endpoints.update_config(
-            name=endpoint_name,
-            served_entities=served_entities,
-            traffic_config={"routes": [{"served_entity_name": "default", "traffic_percentage": 100}]}
-        )
-        print(f"Updated serving endpoint {endpoint_name}")
-    else:
-        w.serving_endpoints.create(
-            name=endpoint_name,
-            config={
-                "served_entities": served_entities,
-                "traffic_config": {"routes": [{"served_entity_name": "default", "traffic_percentage": 100}]}
+    config = {
+        "served_entities": [
+            {
+                "name": "champion",
+                "entity_name": registered_model,
+                "entity_version": str(version),
+                "workload_size": workload_size,
+                "workload_type": workload_type,
+                "scale_to_zero_enabled": True,
             }
+        ],
+        "traffic_config": {"routes": [{"served_model_name": "champion", "traffic_percentage": 100}]},
+    }
+
+    client = WorkspaceClient()
+    try:
+        client.serving_endpoints.get(endpoint_name)
+    except NotFound:
+        client.api_client.do(
+            "POST", "/api/2.0/serving-endpoints", body={"name": endpoint_name, "config": config}
         )
-        print(f"Created serving endpoint {endpoint_name}")
+        print(f"Creating endpoint {endpoint_name} with {registered_model} v{version}")
+    else:
+        client.api_client.do("PUT", f"/api/2.0/serving-endpoints/{endpoint_name}/config", body=config)
+        print(f"Updating endpoint {endpoint_name} to {registered_model} v{version}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--registered-model", required=True, help="Model name (catalog.schema.model)")
+    parser.add_argument("--endpoint-name", required=True)
+    parser.add_argument("--workload-size", default="Small", choices=["Small", "Medium", "Large"])
+    parser.add_argument("--workload-type", default="CPU", help="CPU, GPU_SMALL, ...")
+    args = parser.parse_args()
+    run(args.registered_model, args.endpoint_name, args.workload_size, args.workload_type)
+
 
 if __name__ == "__main__":
     main()

@@ -1,0 +1,41 @@
+"""Score a table with the champion model and write the predictions."""
+
+import argparse
+
+import mlflow
+
+from ds.utils.io import get_spark, read_table, write_table
+from ds.utils.mlflow_utils import CHAMPION, configure_mlflow
+
+
+def run(source: str, target: str, registered_model: str) -> None:
+    configure_mlflow()
+    model = mlflow.pyfunc.load_model(f"models:/{registered_model}@{CHAMPION}")
+
+    # Loads the table into memory. For large tables, use mlflow.pyfunc.spark_udf instead.
+    pdf = read_table(source).toPandas()
+{% if model_type == 'nlp' %}
+    pdf["prediction"] = model.predict(pdf[["text"]])
+{% elif model_type in ('classification', 'regression') %}
+    columns = model.metadata.get_input_schema().input_names()
+    pdf["prediction"] = model.predict(pdf[columns].astype("float64"))
+{% else %}
+    # Adjust the inputs to match your model's signature
+    pdf["prediction"] = model.predict(pdf)
+{% endif %}
+
+    write_table(get_spark().createDataFrame(pdf), target)
+    print(f"Wrote {len(pdf)} predictions to {target}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", required=True, help="Features table (catalog.schema.table)")
+    parser.add_argument("--target", required=True, help="Predictions table (catalog.schema.table)")
+    parser.add_argument("--registered-model", required=True, help="Model name (catalog.schema.model)")
+    args = parser.parse_args()
+    run(args.source, args.target, args.registered_model)
+
+
+if __name__ == "__main__":
+    main()

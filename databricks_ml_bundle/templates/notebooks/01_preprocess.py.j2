@@ -1,0 +1,27 @@
+# Databricks notebook source
+# MAGIC %md
+# MAGIC # Preprocess
+# MAGIC Interactive version of the `preprocess` job, for {{ project_name }}.
+
+# COMMAND ----------
+
+import os
+import sys
+
+sys.path.append(os.path.abspath("../src"))
+
+dbutils.widgets.text("catalog", "main")
+dbutils.widgets.text("schema", "{{ project_name_underscore }}")
+dbutils.widgets.text("raw_table", "raw")
+
+prefix = f"{dbutils.widgets.get('catalog')}.{dbutils.widgets.get('schema')}"
+
+# COMMAND ----------
+
+from ds.preprocess import run
+
+run(source=f"{prefix}.{dbutils.widgets.get('raw_table')}", target=f"{prefix}.features")
+
+# COMMAND ----------
+
+display(spark.table(f"{prefix}.features").limit(10))

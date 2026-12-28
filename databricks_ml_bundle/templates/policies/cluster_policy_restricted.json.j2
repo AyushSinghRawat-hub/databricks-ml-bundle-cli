@@ -1,0 +1,6 @@
+{
+  "spark_version": {"type": "fixed", "value": "{{ spark_version }}"},
+  "node_type_id": {"type": "fixed", "value": "{{ node_type }}"},
+  "num_workers": {"type": "range", "minValue": 0, "maxValue": 4, "defaultValue": 0},
+  "autotermination_minutes": {"type": "range", "maxValue": 60, "defaultValue": 30, "isOptional": true}
+}
