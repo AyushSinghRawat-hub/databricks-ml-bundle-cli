@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "databricks-ml-bundle"
-version = "0.1.4"
+version = "0.1.5"
 description = "CLI tool to generate Databricks ML platform project structure with governance and best practices"
 authors = ["Ayush Singh Rawat <ayushrawat4583@gmail.com>"]
 readme = "README.md"

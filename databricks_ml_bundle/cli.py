@@ -5,7 +5,7 @@ from pathlib import Path
 import click
 
 from . import __version__
-from .generator import NEEDS_TRAINING_CODE, ProjectGenerator
+from .generator import CLOUDS, NEEDS_TRAINING_CODE, ProjectGenerator
 
 
 @click.command()
@@ -28,6 +28,13 @@ from .generator import NEEDS_TRAINING_CODE, ProjectGenerator
     prompt="Databricks workspace host",
     help="Databricks workspace URL (e.g., https://your-workspace.cloud.databricks.com)"
 )
+@click.option("--stg-host", help="Workspace URL for stg, if different from --workspace-host")
+@click.option("--prod-host", help="Workspace URL for prod, if different from --workspace-host")
+@click.option(
+    "--cloud",
+    type=click.Choice(list(CLOUDS)),
+    help="Cloud that sets the default node type (default: read from the workspace URL)"
+)
 @click.option(
     "--model-type",
     "-m",
@@ -41,7 +48,7 @@ from .generator import NEEDS_TRAINING_CODE, ProjectGenerator
     default=False,
     help="Configure for GPU-based training"
 )
-def main(name, output_dir, workspace_host, model_type, use_gpu):
+def main(name, output_dir, workspace_host, stg_host, prod_host, cloud, model_type, use_gpu):
     """Generate a Databricks ML platform project with governance and best practices."""
     
     try:
@@ -50,11 +57,16 @@ def main(name, output_dir, workspace_host, model_type, use_gpu):
             workspace_host=workspace_host,
             model_type=model_type,
             use_gpu=use_gpu,
+            stg_host=stg_host,
+            prod_host=prod_host,
+            cloud=cloud,
         )
     except ValueError as e:
         raise click.ClickException(str(e))
 
     click.echo(f"🚀 Creating Databricks ML project: {name}")
+    if not generator.cloud_is_known:
+        click.echo("⚠️  Can't tell the cloud from the workspace URL, so using AWS node types. Set --cloud to change this.")
 
     project_path = Path(output_dir) / name
     if project_path.exists():
@@ -67,7 +79,7 @@ def main(name, output_dir, workspace_host, model_type, use_gpu):
     click.echo(f"✅ Successfully created project at: {project_path}")
     click.echo("\n📋 Next steps:")
     click.echo(f"1. cd {project_path}")
-    click.echo("2. Set catalog, schema and raw_table in databricks.yaml")
+    click.echo("2. Set catalog and raw_table in databricks.yaml, and create the dev, stg and prod schemas (see README.md)")
     if model_type in NEEDS_TRAINING_CODE:
         click.echo("3. Write your training code in src/ds/train.py (train_model)")
     else:
