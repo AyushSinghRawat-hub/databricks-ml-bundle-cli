@@ -2,7 +2,7 @@
 
 import re
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
@@ -55,10 +55,52 @@ MODEL_DEPENDENCIES = {
 }
 
 
+# Default compute per cloud: CPU node type, GPU node type, smallest GPU serving type
+CLOUDS = {
+    "aws": ("i3.xlarge", "g4dn.xlarge", "GPU_SMALL"),
+    "azure": ("Standard_DS3_v2", "Standard_NC4as_T4_v3", "GPU_SMALL"),
+    "gcp": ("n2-highmem-4", "g2-standard-4", "GPU_MEDIUM"),
+}
+
+# Workspace domains that tell us the cloud. Other domains need --cloud, or fall back to AWS
+CLOUD_DOMAINS = {
+    ".azuredatabricks.net": "azure",
+    ".databricks.azure.us": "azure",
+    ".databricks.azure.cn": "azure",
+    ".gcp.databricks.com": "gcp",
+    ".cloud.databricks.com": "aws",
+}
+
+
+def normalise_host(host: str) -> str:
+    """Return the workspace URL as https://<host>, or raise ValueError."""
+    host = host.strip().rstrip("/")
+    if not re.match(r"https?://", host):
+        host = f"https://{host}"
+    if not re.fullmatch(r"https?://[A-Za-z0-9.-]+(:\d+)?", host):
+        raise ValueError(f"Not a valid workspace URL: {host}")
+    return host
+
+
+def detect_cloud(host: str) -> Optional[str]:
+    """Return the cloud a workspace URL belongs to, or None if the URL does not say."""
+    name = re.sub(r"^https?://|:\d+$", "", host).lower()
+    return next((c for domain, c in CLOUD_DOMAINS.items() if name.endswith(domain)), None)
+
+
 class ProjectGenerator:
     """Generates a Databricks ML project from the bundled templates."""
 
-    def __init__(self, project_name: str, workspace_host: str, model_type: str, use_gpu: bool):
+    def __init__(
+        self,
+        project_name: str,
+        workspace_host: str,
+        model_type: str,
+        use_gpu: bool,
+        stg_host: Optional[str] = None,
+        prod_host: Optional[str] = None,
+        cloud: Optional[str] = None,
+    ):
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*[A-Za-z0-9]", project_name):
             raise ValueError(
                 "Project name must start with a letter, end with a letter or digit, "
@@ -66,14 +108,26 @@ class ProjectGenerator:
             )
         if model_type not in METRICS:
             raise ValueError(f"Unknown model type: {model_type}")
-        workspace_host = workspace_host.strip().rstrip("/")
-        if not re.match(r"https?://", workspace_host):
-            workspace_host = f"https://{workspace_host}"
-        if not re.fullmatch(r"https?://[A-Za-z0-9.-]+(:\d+)?", workspace_host):
-            raise ValueError(f"Not a valid workspace URL: {workspace_host}")
+        if cloud is not None and cloud not in CLOUDS:
+            raise ValueError(f"Unknown cloud: {cloud}")
+        workspace_host = normalise_host(workspace_host)
+        self.hosts = {
+            "dev": workspace_host,
+            "stg": normalise_host(stg_host) if stg_host else workspace_host,
+            "prod": normalise_host(prod_host) if prod_host else workspace_host,
+        }
+        # One node type is used for all targets, so they must be on the same cloud
+        clouds = {detect_cloud(host) for host in self.hosts.values()} | {cloud}
+        clouds.discard(None)
+        if len(clouds) > 1:
+            raise ValueError(
+                f"The workspaces and --cloud must all be on one cloud, but got: {', '.join(sorted(clouds))}"
+            )
 
         self.project_name = project_name
         self.workspace_host = workspace_host
+        self.cloud_is_known = bool(clouds)
+        self.cloud = clouds.pop() if clouds else "aws"
         self.model_type = model_type
         self.use_gpu = use_gpu
         self.template_dir = Path(__file__).parent / "templates"
@@ -81,14 +135,17 @@ class ProjectGenerator:
     def get_template_vars(self) -> Dict[str, Any]:
         """Get template variables for rendering."""
         metric, min_metric = METRICS[self.model_type]
+        cpu_node, gpu_node, gpu_serving = CLOUDS[self.cloud]
         return {
             "project_name": self.project_name,
             "project_name_underscore": self.project_name.replace("-", "_").lower(),
-            "workspace_host": self.workspace_host,
+            "hosts": self.hosts,
+            "cloud": self.cloud,
             "model_type": self.model_type,
             "use_gpu": self.use_gpu,
             "spark_version": "15.4.x-gpu-ml-scala2.12" if self.use_gpu else "15.4.x-cpu-ml-scala2.12",
-            "node_type": "g4dn.xlarge" if self.use_gpu else "i3.xlarge",
+            "node_type": gpu_node if self.use_gpu else cpu_node,
+            "serving_workload_type": gpu_serving if self.use_gpu else "CPU",
             "metric": metric,
             "min_metric": min_metric,
             "needs_training_code": self.model_type in NEEDS_TRAINING_CODE,

@@ -8,14 +8,15 @@
 
 ## Environments
 
-| Target | Purpose | Notes |
-|---|---|---|
-| dev | Individual development | `mode: development`: resources are prefixed with your user name |
-| stg | Pre-production testing | One shared deployment |
-| prod | Production | `mode: production`: set `run_as` to a service principal |
+| Target | Schema | Purpose | Notes |
+|---|---|---|---|
+| dev | `{{ project_name_underscore }}_dev` | Development | `mode: development`: jobs are prefixed with your user name |
+| stg | `{{ project_name_underscore }}_stg` | Pre-production testing | One shared deployment |
+| prod | `{{ project_name_underscore }}_prod` | Production | `mode: production`: set `run_as` to a service principal |
 
-All targets use the same catalog and schema by default. Before using stg or prod, give each
-target its own values under `targets.<name>.variables` in `databricks.yaml`.
+Each target has its own schema, so its tables and model are separate. Developers share the dev
+schema. To give a target its own catalog too, set `catalog` under `targets.<name>.variables`
+in `databricks.yaml`. Separate schemas do not control access: use Unity Catalog grants for that.
 
 ## Model promotion
 

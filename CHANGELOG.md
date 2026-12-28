@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.5
+
+Projects you have already generated are not changed.
+
+### Changed
+- dev, stg and prod now each have their own schema (`<project>_dev`, `_stg` and `_prod`). Before, all three shared one, so a dev run could overwrite prod's tables and model.
+- The default node type now matches the cloud in the workspace URL. Before, it was always an AWS type.
+
+### Added
+- `--stg-host` and `--prod-host` for a separate workspace per environment.
+- `--cloud`, for workspace URLs that don't show the cloud.
+
+### Fixed
+- GPU serving on GCP used `GPU_SMALL`, which is not available there. It now uses `GPU_MEDIUM`.
+
 ## 0.1.4
 
 ### Fixed

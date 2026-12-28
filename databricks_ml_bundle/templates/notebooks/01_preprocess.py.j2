@@ -11,7 +11,7 @@ import sys
 sys.path.append(os.path.abspath("../src"))
 
 dbutils.widgets.text("catalog", "main")
-dbutils.widgets.text("schema", "{{ project_name_underscore }}")
+dbutils.widgets.text("schema", "{{ project_name_underscore }}_dev")
 dbutils.widgets.text("raw_table", "raw")
 
 prefix = f"{dbutils.widgets.get('catalog')}.{dbutils.widgets.get('schema')}"

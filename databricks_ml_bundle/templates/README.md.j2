@@ -5,9 +5,18 @@ A Databricks {{ model_type }} project, generated with [databricks-ml-bundle](htt
 ## Before you deploy
 
 1. Install the [Databricks CLI](https://docs.databricks.com/dev-tools/cli/install.html) and sign in:
-   `databricks auth login --host {{ workspace_host }}`
-2. In `databricks.yaml`, set `catalog`, `schema` and `raw_table`. The catalog, schema and table must already exist.
-3. If you are on Azure or GCP, change `node_type`. The default, `{{ node_type }}`, is an AWS type.
+{% for host in hosts.values() | unique %}
+   - `databricks auth login --host {{ host }}`
+{% endfor %}
+2. In `databricks.yaml`, set `catalog` and `raw_table`. Each target has its own schema, so dev can't
+   overwrite prod. The catalog, the schemas and a raw table in each schema must already exist:
+
+   ```sql
+   CREATE SCHEMA IF NOT EXISTS main.{{ project_name_underscore }}_dev;
+   CREATE SCHEMA IF NOT EXISTS main.{{ project_name_underscore }}_stg;
+   CREATE SCHEMA IF NOT EXISTS main.{{ project_name_underscore }}_prod;
+   ```
+3. Check that your workspace offers the default `node_type`, `{{ node_type }}` ({{ cloud }}).
 {% if needs_training_code %}
 4. Write your training code in `train_model()` in `src/ds/train.py`. Until you do, the train job fails on purpose.
 {% elif model_type == 'nlp' %}
