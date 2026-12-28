@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Lint
+        run: |
+          pip install ruff
+          ruff check src
+      - name: Build wheel
+        run: pip wheel . --no-deps --wheel-dir dist
+
+  # Runs once you set the DATABRICKS_HOST repository variable and DATABRICKS_TOKEN secret
+  validate-bundle:
+    if: {% raw %}${{ vars.DATABRICKS_HOST != '' }}{% endraw %}
+
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - run: databricks bundle validate --target dev
+        env:
+          DATABRICKS_HOST: {% raw %}${{ vars.DATABRICKS_HOST }}{% endraw %}
+
+          DATABRICKS_TOKEN: {% raw %}${{ secrets.DATABRICKS_TOKEN }}{% endraw %}
+

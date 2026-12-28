@@ -1,0 +1,36 @@
+# Governance for {{ project_name }}
+
+## Ownership
+
+- Product owner: <name>
+- Tech lead: <name>
+- Data steward: <name>
+
+## Environments
+
+| Target | Purpose | Notes |
+|---|---|---|
+| dev | Individual development | `mode: development`: resources are prefixed with your user name |
+| stg | Pre-production testing | One shared deployment |
+| prod | Production | `mode: production`: set `run_as` to a service principal |
+
+All targets use the same catalog and schema by default. Before using stg or prod, give each
+target its own values under `targets.<name>.variables` in `databricks.yaml`.
+
+## Model promotion
+
+1. The train job logs a run and registers a model version.
+2. The register job picks the best run with `{{ metric }}` at or above `min_metric`
+   and gives its version the `champion` alias. If no run qualifies, the job fails.
+3. The serving and batch jobs only use the `champion` version.
+
+## Policies
+
+- `policies/cluster_policy_restricted.json` is a compute policy definition. An admin can paste
+  it into Compute > Policies. It is not applied automatically.
+- The other files in `policies/` record team conventions. Nothing enforces them.
+
+## Data
+
+- Keep curated data in Unity Catalog tables.
+- Handle personal data according to your company's policy.

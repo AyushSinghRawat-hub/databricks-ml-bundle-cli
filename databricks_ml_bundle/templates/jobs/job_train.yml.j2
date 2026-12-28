@@ -1,0 +1,30 @@
+# Train and register the model
+resources:
+  jobs:
+    train:
+      name: ${bundle.name}-02-train
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: train
+          job_cluster_key: main
+          python_wheel_task:
+            package_name: {{ project_name }}
+            entry_point: train
+            named_parameters:
+              features: ${var.catalog}.${var.schema}.features
+              registered-model: ${var.model_name}
+              experiment: ${var.experiment}
+          libraries:
+            - whl: ../dist/*.whl
+      job_clusters:
+        - job_cluster_key: main
+          new_cluster:
+            spark_version: ${var.spark_version}
+            node_type_id: ${var.node_type}
+            num_workers: 0
+            data_security_mode: SINGLE_USER
+            spark_conf:
+              spark.databricks.cluster.profile: singleNode
+              spark.master: local[*]
+            custom_tags:
+              ResourceClass: SingleNode

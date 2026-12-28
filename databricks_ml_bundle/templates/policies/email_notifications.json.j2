@@ -1,15 +1,5 @@
 {
-  "name": "{{ project_name }}-serving-email-notifications",
-  "enabled": true,
-  "emails": [
-    "ml-ops@your-domain.com"
-  ],
-  "events": [
-    "serving_endpoint_created",
-    "serving_endpoint_updated",
-    "serving_endpoint_deployed",
-    "model_version_transitioned",
-    "job_run_failed"
-  ],
-  "description": "Email notifications for key serving and model registry events. Update emails and events as needed."
+  "description": "Who to notify about {{ project_name }}. Reference only: add email_notifications to jobs/*.yml to enable alerts.",
+  "emails": ["ml-ops@your-domain.com"],
+  "events": ["on_failure"]
 }

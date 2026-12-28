@@ -1,0 +1,7 @@
+{
+  "description": "Team conventions for {{ project_name }} serving endpoints. Reference only: nothing enforces this file.",
+  "allowed_workload_types": ["{{ "GPU_SMALL" if use_gpu else "CPU" }}"],
+  "allowed_workload_sizes": ["Small", "Medium"],
+  "require_scale_to_zero": true,
+  "model_alias": "champion"
+}

@@ -1,0 +1,30 @@
+# Serve the champion model
+resources:
+  jobs:
+    deploy_serving:
+      name: ${bundle.name}-04-deploy-serving
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: deploy_serving
+          job_cluster_key: main
+          python_wheel_task:
+            package_name: {{ project_name }}
+            entry_point: deploy_serving
+            named_parameters:
+              registered-model: ${var.model_name}
+              endpoint-name: ${var.serving_endpoint_name}
+              workload-type: ${var.serving_workload_type}
+          libraries:
+            - whl: ../dist/*.whl
+      job_clusters:
+        - job_cluster_key: main
+          new_cluster:
+            spark_version: ${var.spark_version}
+            node_type_id: ${var.node_type}
+            num_workers: 0
+            data_security_mode: SINGLE_USER
+            spark_conf:
+              spark.databricks.cluster.profile: singleNode
+              spark.master: local[*]
+            custom_tags:
+              ResourceClass: SingleNode

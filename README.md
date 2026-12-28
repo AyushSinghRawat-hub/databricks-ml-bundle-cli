@@ -30,71 +30,57 @@ dml-init -n my-ml-project -w https://your-workspace.cloud.databricks.com -m clas
 - `--model-type, -m`: Model type - classification, regression, segmentation, nlp, custom (default: custom)
 - `--use-gpu`: Enable GPU configuration for training
 
-## Generated Structure
+## What you get
 
-The CLI generates a complete ML platform project with:
+- `databricks.yaml` with dev, stg and prod targets
+- Five jobs: preprocess, train, register, deploy serving and batch inference
+- A Python package (`src/ds`) that builds into the wheel those jobs run
+- Notebooks for running the first three steps interactively
+- A quality gate: only a run that meets a minimum metric gets the `champion` alias in Unity Catalog
+- A GitHub Actions workflow, an example compute policy and a governance doc
 
-- **Multi-environment support** (dev/stg/prod)
-- **Unity Catalog integration**
-- **MLflow experiment tracking**
-- **Quality gates and approvals**
-- **CI/CD pipeline with GitHub Actions**
-- **Cluster policies and security**
-- **Modular Python package structure**
+## Model types
+
+| Type | Training code | Quality gate metric |
+|---|---|---|
+| `classification` | Working random forest baseline | `accuracy` |
+| `regression` | Working random forest baseline | `r2` |
+| `nlp` | Working TF-IDF and logistic regression baseline | `accuracy` |
+| `segmentation` | You write `train_model()` | `dice_score` |
+| `custom` | You write `train_model()` | `custom_metric` |
+
+`--use-gpu` selects a GPU runtime and instance type. The default instance types are for AWS.
+On Azure or GCP, change `node_type` in `databricks.yaml`.
 
 ## Example
 
 ```bash
-# Generate a computer vision project
 databricks-ml-init \
-  --name vista-segmentation \
+  --name churn-model \
   --workspace-host https://my-workspace.cloud.databricks.com \
-  --model-type segmentation \
-  --use-gpu
+  --model-type classification
 
-# Navigate to project
-cd vista-segmentation
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Deploy to Databricks
+cd churn-model
+# Set catalog, schema and raw_table in databricks.yaml, then:
 databricks bundle validate --target dev
 databricks bundle deploy --target dev
+databricks bundle run preprocess
 ```
 
-## Features
+## Status
 
-- ✅ **Governance-first**: Built-in security, permissions, and audit trails
-- ✅ **Multi-environment**: Separate dev/staging/production environments
-- ✅ **Model-specific**: Templates optimized for different ML use cases
-- ✅ **Production-ready**: Includes serving endpoints, monitoring, and CI/CD
-- ✅ **Unity Catalog**: Full integration with Databricks governance platform
+Beta. Tested with the Databricks CLI's bundle validation and local Spark and MLflow.
+Not yet tested on a live workspace.
 
 ## Development
 
 ```bash
-# Clone repository
-git clone https://github.com/yourusername/databricks-ml-bundle-cli
+git clone https://github.com/AyushSinghRawat-hub/databricks-ml-bundle-cli
 cd databricks-ml-bundle-cli
-
-# Install with Poetry
 poetry install
-
-# Run locally
-poetry run databricks-ml-init --help
-```
-
-## Publishing to PyPI
-
-```bash
-# Build package
-poetry build
-
-# Publish to PyPI
-poetry publish
+poetry run pytest
 ```
 
 ## License
 
-MIT License
+MIT
